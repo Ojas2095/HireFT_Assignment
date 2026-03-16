@@ -1,0 +1,24 @@
+const JOB_STATUS = {
+  OPEN: 'open',
+  CLOSED: 'closed'
+};
+
+const APPLICATION_STATUS = {
+  PENDING: 'pending',
+  REVIEWED: 'reviewed',
+  ACCEPTED: 'accepted',
+  REJECTED: 'rejected'
+};
+
+const APPLICATION_FLOW = [
+  APPLICATION_STATUS.PENDING,
+  APPLICATION_STATUS.REVIEWED,
+  APPLICATION_STATUS.ACCEPTED,
+  APPLICATION_STATUS.REJECTED
+];
+
+module.exports = {
+  JOB_STATUS,
+  APPLICATION_STATUS,
+  APPLICATION_FLOW
+};

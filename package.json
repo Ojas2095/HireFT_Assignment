@@ -1,0 +1,30 @@
+{
+  "name": "hireft-backend-assessment",
+  "version": "1.0.0",
+  "description": "HireFT backend engineering assessment - Job Board REST API",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "db:init": "node src/db/init.js",
+    "db:seed": "node src/db/seed.js",
+    "lint": "echo \"No linter configured\"",
+    "test": "node --test"
+  },
+  "keywords": [
+    "express",
+    "sqlite",
+    "rest-api"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "nedb-promises": "^6.2.3",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "supertest": "^7.1.1"
+  }
+}

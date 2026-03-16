@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HireFT Job Board</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 24px;
+        line-height: 1.4;
+      }
+
+      h1 {
+        margin-top: 0;
+      }
+
+      .row {
+        display: grid;
+        gap: 16px;
+      }
+
+      @media (min-width: 900px) {
+        .row {
+          grid-template-columns: 2fr 1fr;
+        }
+      }
+
+      .card {
+        border: 1px solid #d8d8d8;
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 12px;
+      }
+
+      .muted {
+        color: #555;
+        font-size: 14px;
+      }
+
+      label {
+        display: block;
+        margin-top: 8px;
+        margin-bottom: 4px;
+      }
+
+      input,
+      button {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 8px;
+      }
+
+      button {
+        margin-top: 12px;
+        cursor: pointer;
+      }
+
+      .inline {
+        display: flex;
+        gap: 8px;
+      }
+
+      .inline button {
+        width: auto;
+        padding: 8px 14px;
+      }
+
+      .message {
+        margin-top: 10px;
+        font-size: 14px;
+      }
+
+      .error {
+        color: #b00020;
+      }
+
+      .success {
+        color: #0b7a26;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>HireFT Job Board</h1>
+
+    <div class="inline">
+      <input id="search" placeholder="Search by title, company, location..." />
+      <button id="searchBtn">Search</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+
+    <p class="muted" id="paginationInfo">Loading...</p>
+
+    <div class="row">
+      <section>
+        <h2>Open Jobs</h2>
+        <div id="jobs"></div>
+      </section>
+
+      <section>
+        <h2>Apply</h2>
+        <p class="muted">Select a job from the list to auto-fill Job ID.</p>
+        <form id="applyForm">
+          <label for="jobId">Job ID</label>
+          <input id="jobId" required />
+
+          <label for="applicantName">Applicant Name</label>
+          <input id="applicantName" required />
+
+          <label for="email">Email</label>
+          <input id="email" type="email" required />
+
+          <label for="resumeUrl">Resume URL</label>
+          <input id="resumeUrl" type="url" required />
+
+          <button type="submit">Submit Application</button>
+        </form>
+
+        <div class="message" id="formMessage"></div>
+      </section>
+    </div>
+
+    <script>
+      const jobsEl = document.getElementById('jobs');
+      const searchEl = document.getElementById('search');
+      const searchBtn = document.getElementById('searchBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const paginationInfoEl = document.getElementById('paginationInfo');
+      const form = document.getElementById('applyForm');
+      const formMessageEl = document.getElementById('formMessage');
+      const jobIdEl = document.getElementById('jobId');
+
+      let currentPage = 1;
+      const limit = 10;
+
+      function setMessage(message, type) {
+        formMessageEl.className = `message ${type || ''}`;
+        formMessageEl.textContent = message || '';
+      }
+
+      function renderJobs(items) {
+        if (!items.length) {
+          jobsEl.innerHTML = '<p class="muted">No open jobs found.</p>';
+          return;
+        }
+
+        jobsEl.innerHTML = items
+          .map(
+            (job) => `
+              <div class="card">
+                <strong>${job.title}</strong>
+                <div>${job.companyName} • ${job.location}</div>
+                <p class="muted">${job.description}</p>
+                <button data-job-id="${job.id}">Apply to this job</button>
+              </div>
+            `
+          )
+          .join('');
+      }
+
+      async function loadJobs(page = 1) {
+        const params = new URLSearchParams({
+          page: String(page),
+          limit: String(limit)
+        });
+
+        const search = searchEl.value.trim();
+        if (search) {
+          params.set('search', search);
+        }
+
+        const response = await fetch(`/jobs?${params.toString()}`);
+        const body = await response.json();
+
+        if (!response.ok) {
+          throw new Error(body.error || 'Failed to load jobs');
+        }
+
+        renderJobs(body.data.items);
+
+        const { page: p, total, totalPages } = body.data.pagination;
+        paginationInfoEl.textContent = `Page ${p} • Total open jobs: ${total} • Total pages: ${totalPages}`;
+        currentPage = p;
+      }
+
+      jobsEl.addEventListener('click', (event) => {
+        const target = event.target;
+        if (target.tagName !== 'BUTTON') {
+          return;
+        }
+
+        const selectedJobId = target.getAttribute('data-job-id');
+        if (selectedJobId) {
+          jobIdEl.value = selectedJobId;
+          setMessage(`Selected job: ${selectedJobId}`, '');
+        }
+      });
+
+      searchBtn.addEventListener('click', async () => {
+        try {
+          await loadJobs(1);
+        } catch (error) {
+          setMessage(error.message, 'error');
+        }
+      });
+
+      resetBtn.addEventListener('click', async () => {
+        searchEl.value = '';
+        try {
+          await loadJobs(1);
+        } catch (error) {
+          setMessage(error.message, 'error');
+        }
+      });
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        setMessage('', '');
+
+        const payload = {
+          applicantName: document.getElementById('applicantName').value.trim(),
+          email: document.getElementById('email').value.trim(),
+          resumeUrl: document.getElementById('resumeUrl').value.trim()
+        };
+
+        const jobId = jobIdEl.value.trim();
+
+        try {
+          const response = await fetch(`/jobs/${jobId}/applications`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          });
+
+          const body = await response.json();
+
+          if (!response.ok) {
+            throw new Error(body.error || 'Failed to apply');
+          }
+
+          setMessage(`Application submitted. ID: ${body.data.id}`, 'success');
+          form.reset();
+          jobIdEl.value = jobId;
+        } catch (error) {
+          setMessage(error.message, 'error');
+        }
+      });
+
+      loadJobs(currentPage).catch((error) => {
+        setMessage(error.message, 'error');
+        paginationInfoEl.textContent = 'Could not load jobs';
+      });
+    </script>
+  </body>
+</html>
